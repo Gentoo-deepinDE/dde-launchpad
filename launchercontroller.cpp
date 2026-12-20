@@ -13,7 +13,11 @@
 #include <launcher1adaptor.h>
 #include <QDBusMessage>
 #include <QDBusConnection>
+#include <QDBusVariant>
+#include <QFileInfo>
 #include <QLoggingCategory>
+#include <QUrl>
+#include <unistd.h>
 
 #ifdef HAVE_DDE_API_EVENTLOGGER
 #include <dde-api/eventlogger.hpp>
@@ -275,4 +279,110 @@ void LauncherController::setCurrentFrameToWindowedFrame()
         setCurrentFrame("WindowedFrame");
         setVisible(true);
     });
+}
+
+QString LauncherController::userAvatarUrl() const
+{
+    const auto accountsService = QStringLiteral("org.deepin.dde.Accounts1");
+    const auto accountsPath = QStringLiteral("/org/deepin/dde/Accounts1");
+
+    QDBusMessage findUser = QDBusMessage::createMethodCall(
+        accountsService, accountsPath, accountsService,
+        QStringLiteral("FindUserById"));
+    findUser << QString::number(getuid());
+    const QDBusMessage findReply
+        = QDBusConnection::systemBus().call(findUser, QDBus::Block, 2000);
+    if (findReply.type() != QDBusMessage::ReplyMessage
+        || findReply.arguments().isEmpty()) {
+        return {};
+    }
+    const QString userPath = findReply.arguments().constFirst().toString();
+    if (userPath.isEmpty()) {
+        return {};
+    }
+
+    QDBusMessage getIcon = QDBusMessage::createMethodCall(
+        accountsService, userPath,
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("Get"));
+    getIcon << QStringLiteral("org.deepin.dde.Accounts1.User")
+            << QStringLiteral("IconFile");
+    const QDBusMessage iconReply
+        = QDBusConnection::systemBus().call(getIcon, QDBus::Block, 2000);
+    if (iconReply.type() != QDBusMessage::ReplyMessage
+        || iconReply.arguments().isEmpty()) {
+        return {};
+    }
+    const QString iconUri
+        = iconReply.arguments().constFirst()
+              .value<QDBusVariant>()
+              .variant()
+              .toString()
+              .trimmed();
+    if (iconUri.isEmpty()) {
+        return {};
+    }
+
+    const QUrl url(iconUri);
+    if (url.isLocalFile()) {
+        return QFileInfo::exists(url.toLocalFile()) ? url.toString() : QString();
+    }
+    if (QFileInfo::exists(iconUri)) {
+        return QUrl::fromLocalFile(iconUri).toString();
+    }
+    return {};
+}
+
+QString LauncherController::userName() const
+{
+    const auto accountsService = QStringLiteral("org.deepin.dde.Accounts1");
+    const auto accountsPath = QStringLiteral("/org/deepin/dde/Accounts1");
+
+    QDBusMessage findUser = QDBusMessage::createMethodCall(
+        accountsService, accountsPath, accountsService,
+        QStringLiteral("FindUserById"));
+    findUser << QString::number(getuid());
+    const QDBusMessage findReply
+        = QDBusConnection::systemBus().call(findUser, QDBus::Block, 2000);
+    if (findReply.type() == QDBusMessage::ReplyMessage
+        && !findReply.arguments().isEmpty()) {
+        const QString userPath = findReply.arguments().constFirst().toString();
+        if (!userPath.isEmpty()) {
+            QDBusMessage getFullName = QDBusMessage::createMethodCall(
+                accountsService, userPath,
+                QStringLiteral("org.freedesktop.DBus.Properties"),
+                QStringLiteral("Get"));
+            getFullName << QStringLiteral("org.deepin.dde.Accounts1.User")
+                        << QStringLiteral("FullName");
+            const QDBusMessage nameReply = QDBusConnection::systemBus().call(
+                getFullName, QDBus::Block, 2000);
+            if (nameReply.type() == QDBusMessage::ReplyMessage
+                && !nameReply.arguments().isEmpty()) {
+                const QString fullName
+                    = nameReply.arguments().constFirst()
+                          .value<QDBusVariant>()
+                          .variant()
+                          .toString()
+                          .trimmed();
+                if (!fullName.isEmpty()) {
+                    return fullName;
+                }
+            }
+        }
+    }
+
+    return qEnvironmentVariable("USER");
+}
+
+void LauncherController::openAccountSettings()
+{
+    setVisible(false);
+
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("org.deepin.dde.ControlCenter1"),
+        QStringLiteral("/org/deepin/dde/ControlCenter1"),
+        QStringLiteral("org.deepin.dde.ControlCenter1"),
+        QStringLiteral("ShowPage"));
+    message << QStringLiteral("accounts");
+    QDBusConnection::sessionBus().asyncCall(message);
 }

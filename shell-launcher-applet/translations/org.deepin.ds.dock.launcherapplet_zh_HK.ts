@@ -305,4 +305,11 @@
         <translation>確 定</translation>
     </message>
 </context>
+<context>
+    <name>AvatarButton</name>
+    <message>
+        <source>Account</source>
+        <translation>帳戶</translation>
+    </message>
+</context>
 </TS>

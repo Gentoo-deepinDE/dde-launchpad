@@ -57,6 +57,9 @@ public:
     Q_INVOKABLE void closeAllPopups();
     Q_INVOKABLE void showHelp();
     Q_INVOKABLE void setCurrentFrameToWindowedFrame();
+    Q_INVOKABLE QString userAvatarUrl() const;
+    Q_INVOKABLE QString userName() const;
+    Q_INVOKABLE void openAccountSettings();
 
 signals:
     void currentFrameChanged();

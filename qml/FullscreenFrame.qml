@@ -314,17 +314,32 @@ InputEventItem {
 
                 contentItem: Rectangle {
                     id: fullscreenHeader
-                    implicitHeight: exitFullscreenBtn.height
+                    implicitHeight: 64
                     opacity: folderGridViewPopup.visible ? 0.4 : 1
                     color: "transparent"
+
+                    WindowedLaunchpad.AvatarButton {
+                        id: fullscreenAccountBtn
+                        objectName: "FullscreenAccountButton"
+                        Accessible.id: "FullscreenFrame_AccountButton"
+                        avatarSize: 40
+                        anchors.left: fullscreenHeader.left
+                        anchors.verticalCenter: fullscreenHeader.verticalCenter
+                        ColorSelector.family: Palette.CrystalColor
+                    }
 
                     ToolButton {
                         id: exitFullscreenBtn
                         objectName: "ExitFullscreenBtn"
                         Accessible.name: "Exit fullscreen"
+                        width: 44
+                        height: 44
                         anchors.right: fullscreenHeader.right
+                        anchors.verticalCenter: fullscreenHeader.verticalCenter
                         ColorSelector.family: Palette.CrystalColor
                         icon.name: "launcher_exit_fullscreen"
+                        icon.width: 24
+                        icon.height: 24
                         ToolTip.visible: hovered
                         ToolTip.delay: 500
                         ToolTip.text: qsTr("Window Mode")
@@ -349,10 +364,10 @@ InputEventItem {
                         count: searchResultGridViewContainer.visible ? 1 : listviewPage.count
                         currentIndex: searchResultGridViewContainer.visible ? 1 : listviewPage.currentIndex
                         interactive: true
-                        spacing: 10
+                        spacing: 12
                         delegate: Rectangle {
-                            width: 8
-                            height: 8
+                            width: 10
+                            height: 10
 
                             radius: width / 2
                             color: Qt.rgba(255, 255, 255, index === indicator.currentIndex ? 0.9 : pressed ? 0.5 : 0.2)

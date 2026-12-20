@@ -13,6 +13,7 @@ qt_add_qml_module(launcher-qml-windowed
         WindowedFrame.qml
         SideBar.qml
         BottomBar.qml
+        AvatarButton.qml
         AlphabetCategoryPopup.qml
         AppList.qml
         AppListView.qml

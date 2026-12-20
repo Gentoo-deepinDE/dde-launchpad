@@ -23,26 +23,36 @@ Control {
     padding: 10
 
     contentItem: RowLayout {
-        ToolButton {
-            id: shutdownBtn
-            Accessible.id: "BottomBar_ToolButton"
-            objectName: "ShutdownBtn"
-            icon.name: "shutdown"
-            background: ItemBackground {
-               Accessible.ignored: true
-               button: shutdownBtn
-            }
-            ToolTip.visible: hovered
-            ToolTip.delay: 500
-            ToolTip.text: qsTr("Power")
+        RowLayout {
             Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
-            onClicked: {
-                var shutdown = DS.applet("org.deepin.ds.dde-shutdown")
-                if (shutdown) {
-                    shutdown.requestShutdown()
-                } else {
-                    console.warn("shutdown applet not found")
+            spacing: 4
+
+            ToolButton {
+                id: shutdownBtn
+                Accessible.id: "BottomBar_ToolButton"
+                objectName: "ShutdownBtn"
+                icon.name: "shutdown"
+                background: ItemBackground {
+                   Accessible.ignored: true
+                   button: shutdownBtn
                 }
+                ToolTip.visible: hovered
+                ToolTip.delay: 500
+                ToolTip.text: qsTr("Power")
+                onClicked: {
+                    var shutdown = DS.applet("org.deepin.ds.dde-shutdown")
+                    if (shutdown) {
+                        shutdown.requestShutdown()
+                    } else {
+                        console.warn("shutdown applet not found")
+                    }
+                }
+            }
+
+            AvatarButton {
+                id: accountBtn
+                objectName: "WindowedAccountBtn"
+                Accessible.id: "BottomBar_AccountButton"
             }
         }
 

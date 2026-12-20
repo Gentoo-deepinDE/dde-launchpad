@@ -307,4 +307,11 @@
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>AvatarButton</name>
+    <message>
+        <source>Account</source>
+        <translation>Account</translation>
+    </message>
+</context>
 </TS>
