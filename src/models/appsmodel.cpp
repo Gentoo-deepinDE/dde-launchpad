@@ -248,22 +248,10 @@ QVariant AppsModel::data(const QModelIndex &index, int role) const
         return sourceData(sourceIndex, VendorRoleName);
     case AppsModel::GenericNameRole:
         return sourceData(sourceIndex, GenericNameRoleName);
-    case AppsModel::TransliteratedRole: {
-        const auto decodedDisplay = Dtk::Core::pinyin(data(index, Qt::DisplayRole).toString(), Dtk::Core::TS_NoneTone);
-        if (decodedDisplay.isEmpty())
-            return QString();
-        const QString transliterated = decodedDisplay.constFirst();
-        if (transliterated.isEmpty())
-            return transliterated;
-        const QChar firstChar = transliterated.at(0);
-        if (firstChar.isDigit())
-            return QStringLiteral("#") + transliterated;
-        if (!firstChar.isLetter())
-            return QStringLiteral("&") + transliterated;
-        return transliterated;
-    }
+    case AppsModel::TransliteratedRole:
+        return transliteratedName(data(index, Qt::DisplayRole).toString());
     case AppsModel::AllTransliteratedRole:
-        return Dtk::Core::pinyin(data(index, Qt::DisplayRole).toString(), Dtk::Core::TS_NoneTone).join('.');
+        return allTransliteratedName(data(index, Qt::DisplayRole).toString());
     default:
         return {};
     }
@@ -353,6 +341,27 @@ QString AppsModel::normalizedDesktopId(const QString &sourceId)
     if (sourceId.isEmpty() || sourceId.startsWith(QLatin1String("internal/")))
         return sourceId;
     return sourceId + QStringLiteral(".desktop");
+}
+
+QString AppsModel::transliteratedName(const QString &displayName)
+{
+    const auto decodedDisplay = Dtk::Core::pinyin(displayName, Dtk::Core::TS_NoneTone);
+    if (decodedDisplay.isEmpty())
+        return QString();
+    const QString transliterated = decodedDisplay.constFirst();
+    if (transliterated.isEmpty())
+        return transliterated;
+    const QChar firstChar = transliterated.at(0);
+    if (firstChar.isDigit())
+        return QStringLiteral("#") + transliterated;
+    if (!firstChar.isLetter())
+        return QStringLiteral("&") + transliterated;
+    return transliterated;
+}
+
+QString AppsModel::allTransliteratedName(const QString &displayName)
+{
+    return Dtk::Core::pinyin(displayName, Dtk::Core::TS_NoneTone).join('.');
 }
 
 int AppsModel::adapterRowForSourceRow(int sourceRow) const

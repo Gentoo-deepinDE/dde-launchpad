@@ -19,6 +19,8 @@
 #include <QUrl>
 #include <unistd.h>
 
+#include <DConfig>
+
 #ifdef HAVE_DDE_API_EVENTLOGGER
 #include <dde-api/eventlogger.hpp>
 #endif
@@ -61,6 +63,33 @@ LauncherController::LauncherController(QObject *parent)
     qCInfo(logController) << "Current frame mode:" << m_currentFrame;
 
     logLaunchpadMode(m_currentFrame, "on startup");
+
+    m_launchpadConfig = Dtk::Core::DConfig::create("org.deepin.dde.shell", "org.deepin.ds.launchpad", QString(), this);
+    if (m_launchpadConfig && m_launchpadConfig->isValid()) {
+        m_fullscreenVerticalScroll = m_launchpadConfig->value("fullscreenVerticalScroll", false).toBool();
+        m_fullscreenSortMode = m_launchpadConfig->value("fullscreenSortMode", 0).toInt();
+        if (m_fullscreenSortMode < 0 || m_fullscreenSortMode > 2)
+            m_fullscreenSortMode = 0;
+        connect(m_launchpadConfig, &Dtk::Core::DConfig::valueChanged, this, [this](const QString &key) {
+            if (key == QLatin1String("fullscreenVerticalScroll")) {
+                const bool vertical = m_launchpadConfig->value(key, false).toBool();
+                if (vertical != m_fullscreenVerticalScroll) {
+                    m_fullscreenVerticalScroll = vertical;
+                    emit fullscreenVerticalScrollChanged();
+                }
+            } else if (key == QLatin1String("fullscreenSortMode")) {
+                int mode = m_launchpadConfig->value(key, 0).toInt();
+                if (mode < 0 || mode > 2)
+                    mode = 0;
+                if (mode != m_fullscreenSortMode) {
+                    m_fullscreenSortMode = mode;
+                    emit fullscreenSortModeChanged();
+                }
+            }
+        });
+    } else {
+        qCWarning(logController) << "Launchpad DConfig unavailable, using default fullscreen settings";
+    }
 
     // Interval set to 500=>1000ms for issue https://github.com/linuxdeepin/developer-center/issues/8137
     m_timer->setInterval(1000);
@@ -207,6 +236,38 @@ void LauncherController::setCurrentFrame(const QString &frame)
 QString LauncherController::currentScreen() const
 {
     return m_currentScreen;
+}
+
+bool LauncherController::fullscreenVerticalScroll() const
+{
+    return m_fullscreenVerticalScroll;
+}
+
+void LauncherController::setFullscreenVerticalScroll(bool vertical)
+{
+    if (m_fullscreenVerticalScroll == vertical)
+        return;
+    m_fullscreenVerticalScroll = vertical;
+    if (m_launchpadConfig && m_launchpadConfig->isValid())
+        m_launchpadConfig->setValue("fullscreenVerticalScroll", vertical);
+    emit fullscreenVerticalScrollChanged();
+}
+
+int LauncherController::fullscreenSortMode() const
+{
+    return m_fullscreenSortMode;
+}
+
+void LauncherController::setFullscreenSortMode(int mode)
+{
+    if (mode < 0 || mode > 2)
+        mode = 0;
+    if (m_fullscreenSortMode == mode)
+        return;
+    m_fullscreenSortMode = mode;
+    if (m_launchpadConfig && m_launchpadConfig->isValid())
+        m_launchpadConfig->setValue("fullscreenSortMode", mode);
+    emit fullscreenSortModeChanged();
 }
 
 void LauncherController::setCurrentScreen(const QString &screen)
@@ -393,5 +454,18 @@ void LauncherController::openAccountSettings()
         QStringLiteral("org.deepin.dde.ControlCenter1"),
         QStringLiteral("ShowPage"));
     message << QStringLiteral("accounts");
+    QDBusConnection::sessionBus().asyncCall(message);
+}
+
+void LauncherController::openLauncherSettings()
+{
+    setVisible(false);
+
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("org.deepin.dde.ControlCenter1"),
+        QStringLiteral("/org/deepin/dde/ControlCenter1"),
+        QStringLiteral("org.deepin.dde.ControlCenter1"),
+        QStringLiteral("ShowPage"));
+    message << QStringLiteral("launcher");
     QDBusConnection::sessionBus().asyncCall(message);
 }

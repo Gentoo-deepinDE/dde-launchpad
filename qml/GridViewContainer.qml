@@ -55,6 +55,24 @@ FocusScope {
         return gridView.indexAt(point.x, point.y)
     }
 
+    function resetView() {
+        gridView.currentIndex = 0
+        gridView.positionViewAtBeginning()
+        gridView.contentY = 0
+        gridView.contentX = 0
+    }
+
+    function focusView() {
+        gridView.forceActiveFocus()
+    }
+
+    function positionAtItem(index) {
+        if (!gridView || index < 0 || index >= gridView.count)
+            return
+        gridView.currentIndex = index
+        gridView.positionViewAtIndex(index, GridView.Beginning)
+    }
+
     Item {
         id: item
         visible: true

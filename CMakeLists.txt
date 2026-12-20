@@ -80,6 +80,7 @@ set(QML_FILES
     ${PROJECT_SOURCE_DIR}/qml/Helper.qml
     ${PROJECT_SOURCE_DIR}/qml/Main.qml
     ${PROJECT_SOURCE_DIR}/qml/FullscreenFrame.qml
+    ${PROJECT_SOURCE_DIR}/qml/FullscreenSettingsPopup.qml
     ${PROJECT_SOURCE_DIR}/qml/AppItemMenu.qml
     ${PROJECT_SOURCE_DIR}/qml/DummyAppItemMenu.qml
     ${PROJECT_SOURCE_DIR}/qml/GridViewContainer.qml
@@ -104,6 +105,7 @@ set(QML_FILES_NEED_TRANSLATION
     ${PROJECT_SOURCE_DIR}/qml/DummyAppItemMenu.qml
     ${PROJECT_SOURCE_DIR}/qml/Main.qml
     ${PROJECT_SOURCE_DIR}/qml/FullscreenFrame.qml
+    ${PROJECT_SOURCE_DIR}/qml/FullscreenSettingsPopup.qml
     ${WINDOWED_QML_FILES}
 )
 

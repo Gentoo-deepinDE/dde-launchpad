@@ -69,6 +69,8 @@ public:
 
     // Convert a raw app ID to a desktop file ID, even when the app ID ends in .desktop.
     static QString normalizedDesktopId(const QString &sourceId);
+    static QString transliteratedName(const QString &displayName);
+    static QString allTransliteratedName(const QString &displayName);
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;

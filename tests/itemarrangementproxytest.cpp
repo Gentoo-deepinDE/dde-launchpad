@@ -126,6 +126,8 @@ private slots:
         QCOMPARE(provider->contentsQueries, 0);
         QCOMPARE(folder.data(ItemArrangementProxyModel::IconsNameRole).toStringList(), QStringList{"folder"});
         QCOMPARE(provider->contentsQueries, 1);
+        QVERIFY(!folder.data(AppsModel::TransliteratedRole).toString().isEmpty());
+        QVERIFY(!folder.data(AppsModel::AllTransliteratedRole).toString().isEmpty());
     }
 };
 QTEST_MAIN(ItemArrangementProxyTest)

@@ -8,6 +8,7 @@
 
 #include "multipagesortfilterproxymodel.h"
 #include "itemarrangementproxymodel.h"
+#include "appsmodel.h"
 
 namespace {
 
@@ -22,6 +23,10 @@ private slots:
     void noMatchYieldsEmpty();
     void filterOnlyModeChangesSorting();
     void filterOnlyModeToggleDoesNotAutoResort();
+    void alphabeticalModePaginatesAndSorts();
+    void alphabeticalModeUpdatesOnSourceChanges();
+    void alphabetSectionsAndSectionSlices();
+    void categoryModeSortsAndPaginates();
 };
 
 // build the source in the order: Z, Y, X, W (so the proxy actually has to sort)
@@ -41,6 +46,16 @@ static void populateSource(QStandardItemModel &source)
     source.appendRow(makeArrangedItem(QStringLiteral("Y"), 0, 0, 1)); // source row 1
     source.appendRow(makeArrangedItem(QStringLiteral("X"), 0, 0, 0)); // source row 2
     source.appendRow(makeArrangedItem(QStringLiteral("W"), 1, 0, 0)); // source row 3
+}
+
+static QStandardItem *makeAlphabeticalItem(const QString &name)
+{
+    auto item = new QStandardItem(name);
+    item->setData(name, AppsModel::TransliteratedRole);
+    item->setData(0, ItemArrangementProxyModel::FolderIdNumberRole);
+    item->setData(0, ItemArrangementProxyModel::PageRole);
+    item->setData(0, ItemArrangementProxyModel::IndexInPageRole);
+    return item;
 }
 
 void TestMultipageSortFilterProxyModel::filtersByFolderAndPage()
@@ -175,6 +190,197 @@ void TestMultipageSortFilterProxyModel::filterOnlyModeToggleDoesNotAutoResort()
     QCOMPARE(proxy.data(proxy.index(0, 0), NameRole).toString(), QStringLiteral("X"));
     QCOMPARE(proxy.data(proxy.index(1, 0), NameRole).toString(), QStringLiteral("Y"));
     QCOMPARE(proxy.data(proxy.index(2, 0), NameRole).toString(), QStringLiteral("Z"));
+}
+
+void TestMultipageSortFilterProxyModel::alphabeticalModePaginatesAndSorts()
+{
+    QStandardItemModel source;
+    // Deliberately unsorted and with a different arrangement page/index.
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Charlie")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Echo")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Alpha")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Delta")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Bravo")));
+
+    MultipageSortFilterProxyModel proxy;
+    proxy.setProperty("folderId", 0);
+    proxy.setProperty("filterOnlyMode", false);
+    proxy.setProperty("alphabeticalMode", true);
+    proxy.setProperty("pageSize", 2);
+    proxy.setProperty("pageId", 0);
+    proxy.setModel(&source);
+
+    QCOMPARE(proxy.rowCount(), 2);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Alpha"));
+    QCOMPARE(proxy.data(proxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Bravo"));
+
+    proxy.setProperty("pageId", 1);
+    QCOMPARE(proxy.rowCount(), 2);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Charlie"));
+    QCOMPARE(proxy.data(proxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Delta"));
+
+    proxy.setProperty("pageId", 2);
+    QCOMPARE(proxy.rowCount(), 1);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Echo"));
+
+    proxy.setProperty("pageSize", 3);
+    proxy.setProperty("pageId", 1);
+    QCOMPARE(proxy.rowCount(), 2);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Delta"));
+    QCOMPARE(proxy.data(proxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Echo"));
+
+    proxy.setProperty("pageId", 99);
+    QCOMPARE(proxy.rowCount(), 0);
+}
+
+void TestMultipageSortFilterProxyModel::alphabeticalModeUpdatesOnSourceChanges()
+{
+    QStandardItemModel source;
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Charlie")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Echo")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Alpha")));
+
+    MultipageSortFilterProxyModel proxy;
+    proxy.setProperty("folderId", 0);
+    proxy.setProperty("alphabeticalMode", true);
+    proxy.setProperty("pageSize", 2);
+    proxy.setProperty("pageId", 0);
+    proxy.setModel(&source);
+    QCOMPARE(proxy.rowCount(), 2);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Alpha"));
+    QCOMPARE(proxy.data(proxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Charlie"));
+
+    // Renaming Echo to Bravo moves it onto page 0 and pushes Charlie to page 1.
+    auto *echo = source.item(1);
+    echo->setData(QStringLiteral("Bravo"), Qt::DisplayRole);
+    echo->setData(QStringLiteral("Bravo"), AppsModel::TransliteratedRole);
+    QCOMPARE(proxy.rowCount(), 2);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Alpha"));
+    QCOMPARE(proxy.data(proxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Bravo"));
+    proxy.setProperty("pageId", 1);
+    QCOMPARE(proxy.rowCount(), 1);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Charlie"));
+
+    // Inserting a new first entry shifts pagination on every page.
+    proxy.setProperty("pageId", 0);
+    source.insertRow(0, makeAlphabeticalItem(QStringLiteral("Aaron")));
+    QCOMPARE(proxy.rowCount(), 2);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Aaron"));
+    QCOMPARE(proxy.data(proxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Alpha"));
+    proxy.setProperty("pageId", 1);
+    QCOMPARE(proxy.rowCount(), 2);
+    QCOMPARE(proxy.data(proxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Bravo"));
+    QCOMPARE(proxy.data(proxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Charlie"));
+}
+
+void TestMultipageSortFilterProxyModel::alphabetSectionsAndSectionSlices()
+{
+    QStandardItemModel source;
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Bravo")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Alpha")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("123")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Beta")));
+    source.appendRow(makeAlphabeticalItem(QStringLiteral("Apple")));
+    // makeAlphabeticalItem uses the name as transliteration; mark the numeric name as '#'
+    source.item(2)->setData(QStringLiteral("#123"), AppsModel::TransliteratedRole);
+
+    MultipageSortFilterProxyModel proxy;
+    proxy.setProperty("folderId", 0);
+    proxy.setProperty("alphabeticalMode", true);
+    proxy.setProperty("pageId", -1);
+    proxy.setModel(&source);
+
+    const QVariantList sections = proxy.alphabetSections();
+    QCOMPARE(sections.size(), 3);
+    QCOMPARE(sections.at(0).toMap().value("letter").toString(), QStringLiteral("#"));
+    QCOMPARE(sections.at(0).toMap().value("index").toInt(), 0);
+    QCOMPARE(sections.at(0).toMap().value("count").toInt(), 1);
+    QCOMPARE(sections.at(1).toMap().value("letter").toString(), QStringLiteral("A"));
+    QCOMPARE(sections.at(1).toMap().value("index").toInt(), 1);
+    QCOMPARE(sections.at(1).toMap().value("count").toInt(), 2);
+    QCOMPARE(sections.at(2).toMap().value("letter").toString(), QStringLiteral("B"));
+    QCOMPARE(sections.at(2).toMap().value("index").toInt(), 3);
+    QCOMPARE(sections.at(2).toMap().value("count").toInt(), 2);
+
+    MultipageSortFilterProxyModel sectionProxy;
+    sectionProxy.setProperty("folderId", 0);
+    sectionProxy.setProperty("alphabeticalMode", true);
+    sectionProxy.setProperty("sourceSorted", true);
+    sectionProxy.setProperty("sourceRowStart", 1);
+    sectionProxy.setProperty("sourceRowCount", 2);
+    sectionProxy.setProperty("pageId", -1);
+    sectionProxy.setModel(&proxy);
+    QCOMPARE(sectionProxy.rowCount(), 2);
+    QCOMPARE(sectionProxy.data(sectionProxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Alpha"));
+    QCOMPARE(sectionProxy.data(sectionProxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Apple"));
+
+    sectionProxy.setProperty("sourceRowStart", 3);
+    QCOMPARE(sectionProxy.rowCount(), 2);
+    QCOMPARE(sectionProxy.data(sectionProxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Beta"));
+    QCOMPARE(sectionProxy.data(sectionProxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Bravo"));
+}
+
+void TestMultipageSortFilterProxyModel::categoryModeSortsAndPaginates()
+{
+    QStandardItemModel source;
+    auto add = [&source](const QString &name, int category) {
+        auto *item = makeAlphabeticalItem(name);
+        if (category >= 0)
+            item->setData(category, AppsModel::DDECategoryRole);
+        source.appendRow(item);
+    };
+    add(QStringLiteral("Zeta"), 1);
+    add(QStringLiteral("Alpha"), 1);
+    add(QStringLiteral("Bravo"), 0);
+    add(QStringLiteral("Charlie"), 2);
+    add(QStringLiteral("Delta"), 2);
+    add(QStringLiteral("Echo"), 2);
+    add(QStringLiteral("Folder"), -1);
+
+    MultipageSortFilterProxyModel proxy;
+    proxy.setProperty("folderId", 0);
+    proxy.setProperty("categoryMode", true);
+    proxy.setProperty("pageSize", 2);
+    proxy.setProperty("pageId", -1);
+    proxy.setModel(&source);
+
+    QCOMPARE(proxy.rowCount(), 7);
+    const QStringList expectedOrder = {
+        QStringLiteral("Bravo"), QStringLiteral("Alpha"), QStringLiteral("Zeta"),
+        QStringLiteral("Charlie"), QStringLiteral("Delta"), QStringLiteral("Echo"),
+        QStringLiteral("Folder")
+    };
+    for (int row = 0; row < expectedOrder.size(); ++row)
+        QCOMPARE(proxy.data(proxy.index(row, 0), Qt::DisplayRole).toString(), expectedOrder.at(row));
+
+    const QVariantList pages = proxy.categoryPages();
+    QCOMPARE(pages.size(), 5);
+    QCOMPARE(pages.at(0).toMap().value("category").toInt(), 0);
+    QCOMPARE(pages.at(0).toMap().value("index").toInt(), 0);
+    QCOMPARE(pages.at(0).toMap().value("count").toInt(), 1);
+    QCOMPARE(pages.at(1).toMap().value("category").toInt(), 1);
+    QCOMPARE(pages.at(1).toMap().value("index").toInt(), 1);
+    QCOMPARE(pages.at(1).toMap().value("count").toInt(), 2);
+    QCOMPARE(pages.at(2).toMap().value("category").toInt(), 2);
+    QCOMPARE(pages.at(2).toMap().value("index").toInt(), 3);
+    QCOMPARE(pages.at(2).toMap().value("count").toInt(), 2);
+    QCOMPARE(pages.at(3).toMap().value("category").toInt(), 2);
+    QCOMPARE(pages.at(3).toMap().value("index").toInt(), 5);
+    QCOMPARE(pages.at(3).toMap().value("count").toInt(), 1);
+    QCOMPARE(pages.at(4).toMap().value("category").toInt(), 10);
+    QCOMPARE(pages.at(4).toMap().value("index").toInt(), 6);
+    QCOMPARE(pages.at(4).toMap().value("count").toInt(), 1);
+
+    MultipageSortFilterProxyModel pageProxy;
+    pageProxy.setProperty("folderId", 0);
+    pageProxy.setProperty("sourceSorted", true);
+    pageProxy.setProperty("sourceRowStart", 3);
+    pageProxy.setProperty("sourceRowCount", 2);
+    pageProxy.setProperty("pageId", -1);
+    pageProxy.setModel(&proxy);
+    QCOMPARE(pageProxy.rowCount(), 2);
+    QCOMPARE(pageProxy.data(pageProxy.index(0, 0), Qt::DisplayRole).toString(), QStringLiteral("Charlie"));
+    QCOMPARE(pageProxy.data(pageProxy.index(1, 0), Qt::DisplayRole).toString(), QStringLiteral("Delta"));
 }
 
 QTEST_MAIN(TestMultipageSortFilterProxyModel)

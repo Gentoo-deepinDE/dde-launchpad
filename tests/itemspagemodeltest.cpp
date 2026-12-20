@@ -55,6 +55,8 @@ private slots:
     void sigPageAddedInsertsRows();
     void sigPageRemovedRemovesRows();
     void sourceModelGetterReturnsSetModel();
+    void alphabeticalPageCountTracksRows();
+    void overridePageCountOverridesComputedCount();
     void cleanupTestCase();
 
 private:
@@ -185,6 +187,48 @@ void TestItemsPageModel::sourceModelGetterReturnsSetModel()
     auto &iapm = ItemArrangementProxyModel::instance();
     model.setSourceModel(&iapm);
     QCOMPARE(model.sourceModel(), &iapm);
+}
+
+void TestItemsPageModel::alphabeticalPageCountTracksRows()
+{
+    ItemsPageModel model;
+    auto &iapm = ItemArrangementProxyModel::instance();
+    model.setSourceModel(&iapm);
+    const int arrangementPageCount = iapm.pageCount(0);
+
+    model.setPageSize(2);
+    model.setAlphabeticalMode(true);
+    QCOMPARE(model.rowCount(), (iapm.rowCount() + 1) / 2);
+
+    const int before = m_sourceModel.rowCount();
+    m_sourceModel.appendRow(makeApp("page-d.desktop", "Page D"));
+    m_sourceModel.appendRow(makeApp("page-e.desktop", "Page E"));
+    QCOMPARE(model.rowCount(), (iapm.rowCount() + 1) / 2);
+
+    m_sourceModel.removeRow(m_sourceModel.rowCount() - 1);
+    m_sourceModel.removeRow(m_sourceModel.rowCount() - 1);
+    QCOMPARE(m_sourceModel.rowCount(), before);
+    QCOMPARE(model.rowCount(), (iapm.rowCount() + 1) / 2);
+
+    model.setAlphabeticalMode(false);
+    QCOMPARE(model.rowCount(), arrangementPageCount);
+}
+
+void TestItemsPageModel::overridePageCountOverridesComputedCount()
+{
+    ItemsPageModel model;
+    auto &iapm = ItemArrangementProxyModel::instance();
+    model.setSourceModel(&iapm);
+    model.setPageSize(2);
+    model.setAlphabeticalMode(true);
+    QCOMPARE(model.rowCount(), (iapm.rowCount() + 1) / 2);
+
+    QSignalSpy insertSpy(&model, &QAbstractItemModel::rowsInserted);
+    model.setOverridePageCount(5);
+    QCOMPARE(model.rowCount(), 5);
+    QVERIFY(insertSpy.count() >= 1);
+    model.setOverridePageCount(-1);
+    QCOMPARE(model.rowCount(), (iapm.rowCount() + 1) / 2);
 }
 
 void TestItemsPageModel::cleanupTestCase()

@@ -84,7 +84,14 @@ InputEventItem {
         objectName: "FullscreenFrame-BaseLayer"
         
         property real iconScaleFactor: DesktopIntegration.iconScaleFactor
-        
+        readonly property bool verticalScroll: LauncherController.fullscreenVerticalScroll
+        readonly property bool groupedSort: LauncherController.fullscreenSortMode !== 0
+        readonly property bool alphabeticalMode: verticalScroll && groupedSort
+        readonly property bool categoryMode: !verticalScroll && groupedSort
+        readonly property int pageColumns: 8
+        readonly property int pageRows: 4
+        readonly property int pageSize: pageColumns * pageRows
+
         Behavior on iconScaleFactor {
             NumberAnimation {
                 duration: 200
@@ -136,6 +143,17 @@ InputEventItem {
             }
         }
 
+        function focusCurrentView() {
+            if (verticalScroll) {
+                if (alphabeticalMode)
+                    alphabeticalSectionListView.forceActiveFocus()
+                else
+                    verticalGridViewContainer.focusView()
+            } else {
+                listviewPage.focus = true
+            }
+        }
+
         function tryToRemoveEmptyPage() {
             ItemArrangementProxyModel.removeEmptyPage()
         }
@@ -145,11 +163,27 @@ InputEventItem {
             property int pageIntent: 0
             readonly property real paddingColumns: 0.5
             readonly property int horizontalPadding:  searchResultGridViewContainer.cellWidth * paddingColumns
+            readonly property int verticalPadding: searchResultGridViewContainer.cellHeight * paddingColumns
             anchors.fill: parent
             z: -1
+            enabled: !baseLayer.alphabeticalMode && !baseLayer.categoryMode
 
             property bool createdEmptyPage: false
             function checkDragMove() {
+                if (baseLayer.verticalScroll) {
+                    if (drag.y < verticalPadding) {
+                        pageIntent = -1
+                    } else if (drag.y > (height - searchResultGridViewContainer.cellHeight)) {
+                        let isLastPage = listviewPage.currentIndex === listviewPage.count - 1
+                        if (isLastPage && dropArea.createdEmptyPage) {
+                            return
+                        }
+                        pageIntent = 1
+                    } else {
+                        pageIntent = 0
+                    }
+                    return
+                }
                 if (drag.x < horizontalPadding) {
                     pageIntent = -1
                 } else if (drag.x > (width - searchResultGridViewContainer.cellWidth)) {
@@ -333,6 +367,39 @@ InputEventItem {
                     }
 
                     ToolButton {
+                        id: fullscreenSettingsBtn
+                        objectName: "FullscreenSettingsBtn"
+                        Accessible.id: "FullscreenFrame_SettingsButton"
+                        Accessible.name: qsTr("Launcher settings")
+                        width: 44
+                        height: 44
+                        anchors.right: exitFullscreenBtn.left
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: fullscreenHeader.verticalCenter
+                        ColorSelector.family: Palette.CrystalColor
+                        icon.name: "setting"
+                        icon.width: 24
+                        icon.height: 24
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: qsTr("Launcher settings")
+                        background: WindowedLaunchpad.ItemBackground {
+                            Accessible.ignored: true
+                            button: fullscreenSettingsBtn
+                        }
+                        onClicked: {
+                            if (fullscreenSettingsPopup.opened) {
+                                fullscreenSettingsPopup.close()
+                                return
+                            }
+                            let pos = fullscreenSettingsBtn.mapToItem(baseLayer, 0, 0)
+                            fullscreenSettingsPopup.x = Math.max(12, Math.min(baseLayer.width - fullscreenSettingsPopup.width - 12, pos.x + fullscreenSettingsBtn.width - fullscreenSettingsPopup.width))
+                            fullscreenSettingsPopup.y = pos.y + fullscreenSettingsBtn.height + 6
+                            fullscreenSettingsPopup.open()
+                        }
+                    }
+
+                    ToolButton {
                         id: exitFullscreenBtn
                         objectName: "ExitFullscreenBtn"
                         Accessible.name: "Exit fullscreen"
@@ -364,7 +431,7 @@ InputEventItem {
 
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: count !== 1
+                        visible: !baseLayer.verticalScroll && count !== 1
                         count: searchResultGridViewContainer.visible ? 1 : listviewPage.count
                         currentIndex: searchResultGridViewContainer.visible ? 1 : listviewPage.currentIndex
                         interactive: true
@@ -396,9 +463,22 @@ InputEventItem {
                 Layout.fillHeight: true
                 clip: true
 
+                MultipageSortFilterProxyModel {
+                    id: horizontalCategoryModel
+                    sourceModel: ItemArrangementProxyModel
+                    filterOnlyMode: false
+                    categoryMode: true
+                    pageId: -1
+                    pageSize: baseLayer.pageSize
+                    folderId: 0
+                }
+
                 ItemsPageModel {
                     id: itemPageModel
                     sourceModel: ItemArrangementProxyModel
+                    alphabeticalMode: baseLayer.alphabeticalMode
+                    pageSize: baseLayer.pageSize
+                    overridePageCount: baseLayer.categoryMode ? horizontalCategoryModel.categoryPages.length : -1
                 }
 
                 ListView {
@@ -408,16 +488,16 @@ InputEventItem {
 
                     anchors.fill: parent
                     snapMode: ListView.SnapOneItem
-                    orientation: ListView.Horizontal
+                    orientation: baseLayer.verticalScroll ? ListView.Vertical : ListView.Horizontal
                     highlightRangeMode: ListView.StrictlyEnforceRange
                     highlightFollowsCurrentItem: true
                     highlightMoveDuration: 200
                     highlightMoveVelocity: -1
-                    cacheBuffer: width * 2
+                    cacheBuffer: (orientation === ListView.Vertical ? height : width) * 2
 
-                    activeFocusOnTab: true
-                    focus: true
-                    visible: searchEdit.text === ""
+                    activeFocusOnTab: !baseLayer.verticalScroll
+                    focus: !baseLayer.verticalScroll
+                    visible: searchEdit.text === "" && !baseLayer.verticalScroll
                     interactive: !folderGridViewPopup.visible && dndItem.currentlyDraggedId === ""
 
                     currentIndex: indicator.currentIndex
@@ -427,7 +507,10 @@ InputEventItem {
                     onFlickStarted: {
                         if (!isDragging) {
                             cancelFlick()
-                            contentX = currentIndex * width
+                            if (orientation === ListView.Vertical)
+                                contentY = currentIndex * height
+                            else
+                                contentX = currentIndex * width
                         }
                     }
                     onDragStarted: {
@@ -442,6 +525,15 @@ InputEventItem {
                         listviewPage.currentIndex = Qt.binding(function() { return indicator.currentIndex })
                     }
 
+                    function resetToFirstPage() {
+                        Qt.callLater(function() {
+                            changedByNonKeyboard = true
+                            previousIndex = -1
+                            setCurrentIndex(0)
+                            positionViewAtBeginning()
+                        })
+                    }
+
                     property int previousIndex: -1
                     property bool changedByNonKeyboard: false
                     model: itemPageModel
@@ -454,16 +546,45 @@ InputEventItem {
 
                         property int viewIndex: index
                         property alias gridViewIndex: gridViewContainer.currentIndex
+                        readonly property var categoryPages: horizontalCategoryModel.categoryPages
+                        readonly property var categoryInfo: baseLayer.categoryMode && viewIndex < categoryPages.length ? categoryPages[viewIndex] : null
+                        readonly property string categoryTitle: categoryInfo ? getCategoryName(categoryInfo.category) : ""
+                        readonly property var currentProxyModel: baseLayer.categoryMode ? categoryPageProxy : arrangedProxyModel
+
                         SortProxyModel {
-                            id: proxyModel
+                            id: arrangedProxyModel
                             sourceModel: MultipageSortFilterProxyModel {
                                 filterOnlyMode: true
                                 sourceModel: ItemArrangementProxyModel
-                                pageId: viewIndex
+                                pageId: listItem.viewIndex
                                 folderId: 0
                             }
                             sortRole: ItemArrangementProxyModel.IndexInPageRole
                             sortColumn: 0
+                        }
+
+                        MultipageSortFilterProxyModel {
+                            id: categoryPageProxy
+                            sourceModel: horizontalCategoryModel
+                            filterOnlyMode: false
+                            sourceSorted: true
+                            sourceRowStart: listItem.categoryInfo ? listItem.categoryInfo.index : -1
+                            sourceRowCount: listItem.categoryInfo ? listItem.categoryInfo.count : 0
+                            pageId: -1
+                            pageSize: 1
+                            folderId: 0
+                        }
+
+                        Text {
+                            objectName: "HorizontalCategoryTitle"
+                            visible: baseLayer.categoryMode && listItem.categoryTitle !== ""
+                            text: listItem.categoryTitle
+                            x: listItem.width / 18 + 14
+                            y: 8
+                            color: Qt.rgba(1, 1, 1, 0.95)
+                            font.pixelSize: 26
+                            font.weight: Font.DemiBold
+                            z: 2
                         }
 
                         MouseArea {
@@ -485,10 +606,11 @@ InputEventItem {
                             id: gridViewContainer
                             objectName: "gridViewContainer"
                             anchors.fill: parent
+                            anchors.topMargin: baseLayer.categoryMode ? 44 : 0
                             rows: 4
                             columns: 8
                             paddingColumns: 0.5
-                            model: proxyModel
+                            model: currentProxyModel
                             padding: 10
                             interactive: false
                             focus: true
@@ -511,13 +633,48 @@ InputEventItem {
                                 }
                                 // 延迟更新previousIndex，避免重复处理
                                 Qt.callLater(function() {
-                                    listviewPage.previousIndex = listviewPage.currentIndex
+                                    if (typeof listviewPage !== "undefined" && listviewPage)
+                                        listviewPage.previousIndex = listviewPage.currentIndex
                                 })
                             }
+                            function previousPage(selectLastItem) {
+                                let pageCount = itemPageModel.rowCount()
+                                if (pageCount <= 1) {
+                                    gridViewContainer.currentIndex = selectLastItem ? currentProxyModel.count - 1 : 0
+                                    return
+                                }
+                                listviewPage.changedByNonKeyboard = false
+                                listviewPage.previousIndex = listItem.viewIndex
+                                if (listItem.viewIndex === 0) {
+                                    listviewPage.setCurrentIndex(pageCount - 1)
+                                } else {
+                                    listviewPage.setCurrentIndex(listItem.viewIndex - 1)
+                                }
+                            }
+
+                            function nextPage() {
+                                let pageCount = itemPageModel.rowCount()
+                                if (pageCount <= 1) {
+                                    gridViewContainer.currentIndex = 0
+                                    return
+                                }
+                                listviewPage.changedByNonKeyboard = false
+                                if (listItem.viewIndex === (pageCount - 1) && pageCount > 1) {
+                                    listviewPage.previousIndex = 0
+                                    listviewPage.setCurrentIndex(0)
+                                } else {
+                                    let nextPageIndex = listItem.viewIndex + 1
+                                    listviewPage.previousIndex = nextPageIndex
+                                    listviewPage.setCurrentIndex(nextPageIndex)
+                                }
+                            }
+
                             Keys.onLeftPressed: function(event) {
+                                if (baseLayer.verticalScroll)
+                                    return
                                 event.accepted = true
 
-                                let count = proxyModel.count
+                                let count = currentProxyModel.count
                                 if (count === 0) {
                                     return
                                 }
@@ -528,27 +685,14 @@ InputEventItem {
                                     return
                                 }
 
-                                let pageCount = itemPageModel.rowCount()
-                                if (pageCount <= 1) {
-                                    gridViewContainer.currentIndex = count - 1
-                                    return
-                                }
-
-                                listviewPage.changedByNonKeyboard = false
-                                listviewPage.previousIndex = listItem.viewIndex
-
-                                if (listItem.viewIndex === 0) {
-                                    // is the 1st page, go to last page
-                                    listviewPage.setCurrentIndex(pageCount - 1)
-                                } else {
-                                    // not the 1st page, simply use SwipeView default behavior
-                                    listviewPage.setCurrentIndex(listItem.viewIndex - 1)
-                                }
+                                previousPage(true)
                             }
                             Keys.onRightPressed: function(event) {
+                                if (baseLayer.verticalScroll)
+                                    return
                                 event.accepted = true
 
-                                let count = proxyModel.count
+                                let count = currentProxyModel.count
                                 if (count === 0) {
                                     return
                                 }
@@ -559,26 +703,45 @@ InputEventItem {
                                     return
                                 }
 
-                                let pageCount = itemPageModel.rowCount()
-                                if (pageCount <= 1) {
-                                    gridViewContainer.currentIndex = 0
+                                nextPage()
+                            }
+                            Keys.onUpPressed: function(event) {
+                                if (!baseLayer.verticalScroll)
+                                    return
+                                event.accepted = true
+
+                                let count = currentProxyModel.count
+                                if (count === 0) {
                                     return
                                 }
 
-                                listviewPage.changedByNonKeyboard = false
-
-                                if (listItem.viewIndex === (pageCount - 1) && pageCount > 1) {
-                                    // is the last page, go to first page
-                                    // mark this as a "next page" switch so that checkPageSwitchState
-                                    // will select the first item on the target page
-                                    listviewPage.previousIndex = 0
-                                    listviewPage.setCurrentIndex(0)
-                                } else {
-                                    // switch to the next page in order and also treat it as "next page"
-                                    let nextPageIndex = listItem.viewIndex + 1
-                                    listviewPage.previousIndex = nextPageIndex
-                                    listviewPage.setCurrentIndex(nextPageIndex)
+                                let current = gridViewContainer.currentIndex
+                                let columns = gridViewContainer.columns
+                                if (current >= columns) {
+                                    gridViewContainer.currentIndex = current - columns
+                                    return
                                 }
+
+                                previousPage(true)
+                            }
+                            Keys.onDownPressed: function(event) {
+                                if (!baseLayer.verticalScroll)
+                                    return
+                                event.accepted = true
+
+                                let count = currentProxyModel.count
+                                if (count === 0) {
+                                    return
+                                }
+
+                                let current = gridViewContainer.currentIndex
+                                let columns = gridViewContainer.columns
+                                if (current + columns < count) {
+                                    gridViewContainer.currentIndex = current + columns
+                                    return
+                                }
+
+                                nextPage()
                             }
                             opacity: folderGridViewPopup.visible ? 0.2 : 1
                             Behavior on opacity {
@@ -640,7 +803,7 @@ InputEventItem {
                                         dndItem.mergeAnimPending = true
                                     }
                                     dropOnItem(dragId, model.desktopId, op)
-                                    proxyModel.sort(0)
+                                    arrangedProxyModel.sort(0)
                                 }
 
                                 Timer {
@@ -661,7 +824,7 @@ InputEventItem {
                                             return
                                         }
                                         dropOnItem(dragId, model.desktopId, op)
-                                        proxyModel.sort(0)
+                                        arrangedProxyModel.sort(0)
                                     }
                                 }
 
@@ -673,7 +836,7 @@ InputEventItem {
                                         margins: 5
                                     }
                                     enabled: !folderGridViewPopup.visible
-                                    dndEnabled: !folderGridViewPopup.opened
+                                    dndEnabled: !folderGridViewPopup.opened && !baseLayer.alphabeticalMode && !baseLayer.categoryMode
                                     isDragHover: parent.isDragHover
                                     Drag.mimeData: Helper.generateDragMimeData(model.desktopId)
                                     opacity: dndItem.currentlyDraggedId !== model.desktopId ? 1 : 0
@@ -696,7 +859,7 @@ InputEventItem {
                                         console.log("open folder id:" + idNum)
                                     }
                                     onMenuTriggered: {
-                                        showContextMenu(this, model)
+                                        showContextMenu(this, model, { hideMoveToTopMenu: baseLayer.alphabeticalMode || baseLayer.categoryMode })
                                         baseLayer.focus = true
                                     }
                                 }
@@ -744,6 +907,182 @@ InputEventItem {
 
                     Component.onCompleted: {
                         listviewPage.setCurrentIndex(0)
+                    }
+                }
+
+                FreeSortProxyModel {
+                    id: verticalArrangedModel
+                    sourceModel: ItemArrangementProxyModel
+                    sortColumn: 0
+                }
+
+                MultipageSortFilterProxyModel {
+                    id: verticalAlphabeticalModel
+                    filterOnlyMode: false
+                    alphabeticalMode: true
+                    pageId: -1
+                    pageSize: baseLayer.pageSize
+                    sourceModel: ItemArrangementProxyModel
+                    folderId: 0
+                }
+
+                GridViewContainer {
+                    Accessible.id: "FullscreenFrame_VerticalPane"
+                    id: verticalGridViewContainer
+                    objectName: "VerticalGridViewContainer"
+                    anchors.fill: parent
+                    visible: searchEdit.text === "" && baseLayer.verticalScroll && !baseLayer.alphabeticalMode
+                    activeFocusOnTab: baseLayer.verticalScroll && !baseLayer.alphabeticalMode
+                    focus: baseLayer.verticalScroll && !baseLayer.alphabeticalMode
+                    rows: 0
+                    columns: baseLayer.pageColumns
+                    paddingColumns: 0.5
+                    padding: 10
+                    interactive: !folderGridViewPopup.visible
+                    model: verticalArrangedModel
+                    vScrollBar: ScrollBar {
+                        Accessible.id: "FullscreenFrame_VerticalScrollBar"
+                        objectName: "VerticalGridViewContainer_ScrollBar"
+                        policy: ScrollBar.AsNeeded
+                    }
+
+                    delegate: Item {
+                        Accessible.id: "FullscreenFrame_VerticalItem"
+                        width: verticalGridViewContainer.cellWidth
+                        height: verticalGridViewContainer.cellHeight
+
+                        IconItemDelegate {
+                            anchors {
+                                fill: parent
+                                margins: 5
+                            }
+                            enabled: !folderGridViewPopup.visible
+                            dndEnabled: false
+                            isDragHover: false
+                            iconSource: (iconName && iconName !== "") ? iconName : "application-x-desktop"
+                            icons: folderIcons
+                            iconScaleFactor: baseLayer.iconScaleFactor
+                            transformOrigin: Item.Center
+                            onItemClicked: {
+                                launchApp(desktopId)
+                            }
+                            onFolderClicked: {
+                                let idStr = model.desktopId
+                                let idNum = Number(idStr.replace("internal/folders/", ""))
+                                let itemPos = mapToItem(baseLayer, x, y)
+                                folderGridViewPopup.currentFolderId = idNum
+                                folderGridViewPopup.startPointX = itemPos.x + width / 2
+                                folderGridViewPopup.startPointY = itemPos.y + height / 2
+                                folderGridViewPopup.open()
+                                folderGridViewPopup.folderName = model.display.startsWith("internal/category/") ? getCategoryName(model.display.substring(18)) : model.display
+                            }
+                            onMenuTriggered: {
+                                showContextMenu(this, model, { hideMoveToTopMenu: false })
+                                baseLayer.focus = true
+                            }
+                        }
+                    }
+                }
+
+                ListView {
+                    Accessible.id: "FullscreenFrame_AlphabeticalSectionList"
+                    id: alphabeticalSectionListView
+                    objectName: "AlphabeticalSectionListView"
+                    anchors.fill: parent
+                    visible: searchEdit.text === "" && baseLayer.verticalScroll && baseLayer.alphabeticalMode
+                    clip: true
+                    focus: baseLayer.verticalScroll && baseLayer.alphabeticalMode
+                    activeFocusOnTab: baseLayer.verticalScroll && baseLayer.alphabeticalMode
+                    interactive: !folderGridViewPopup.visible
+                    boundsBehavior: Flickable.StopAtBounds
+                    spacing: 8
+                    cacheBuffer: 1200
+                    model: verticalAlphabeticalModel.alphabetSections
+                    ScrollBar.vertical: ScrollBar {
+                        Accessible.id: "FullscreenFrame_AlphabeticalScrollBar"
+                        objectName: "AlphabeticalSectionListView_ScrollBar"
+                        policy: ScrollBar.AsNeeded
+                    }
+
+                    delegate: Item {
+                        id: alphabeticalSectionDelegate
+                        readonly property var sectionInfo: modelData
+                        width: alphabeticalSectionListView.width
+                        height: sectionAppsGrid.height
+
+                        Text {
+                            objectName: "AlphabeticalSectionLetter_" + alphabeticalSectionDelegate.sectionInfo.letter
+                            x: Math.max(10, alphabeticalSectionDelegate.width / 36 - width / 2)
+                            y: Math.max(8, Math.round(sectionAppsGrid.cellHeight * 0.28))
+                            text: alphabeticalSectionDelegate.sectionInfo.letter
+                            color: Qt.rgba(1, 1, 1, 0.92)
+                            font.pixelSize: 36
+                            font.weight: Font.DemiBold
+                        }
+
+                        MultipageSortFilterProxyModel {
+                            id: sectionAppsModel
+                            sourceModel: verticalAlphabeticalModel
+                            filterOnlyMode: false
+                            alphabeticalMode: true
+                            sourceSorted: true
+                            sourceRowStart: alphabeticalSectionDelegate.sectionInfo.index
+                            sourceRowCount: alphabeticalSectionDelegate.sectionInfo.count
+                            pageId: -1
+                            pageSize: 1
+                            folderId: 0
+                        }
+
+                        GridViewContainer {
+                            id: sectionAppsGrid
+                            objectName: "AlphabeticalSectionGrid_" + alphabeticalSectionDelegate.sectionInfo.letter
+                            width: parent.width
+                            height: Math.ceil(alphabeticalSectionDelegate.sectionInfo.count / baseLayer.pageColumns) * sectionAppsGrid.cellHeight
+                            rows: 0
+                            columns: baseLayer.pageColumns
+                            paddingColumns: 0.5
+                            padding: 10
+                            interactive: false
+                            focus: false
+                            model: sectionAppsModel
+
+                            delegate: Item {
+                                Accessible.id: "FullscreenFrame_AlphabeticalItem"
+                                width: sectionAppsGrid.cellWidth
+                                height: sectionAppsGrid.cellHeight
+
+                                IconItemDelegate {
+                                    anchors {
+                                        fill: parent
+                                        margins: 5
+                                    }
+                                    enabled: !folderGridViewPopup.visible
+                                    dndEnabled: false
+                                    isDragHover: false
+                                    iconSource: (iconName && iconName !== "") ? iconName : "application-x-desktop"
+                                    icons: folderIcons
+                                    iconScaleFactor: baseLayer.iconScaleFactor
+                                    transformOrigin: Item.Center
+                                    onItemClicked: {
+                                        launchApp(desktopId)
+                                    }
+                                    onFolderClicked: {
+                                        let idStr = model.desktopId
+                                        let idNum = Number(idStr.replace("internal/folders/", ""))
+                                        let itemPos = mapToItem(baseLayer, x, y)
+                                        folderGridViewPopup.currentFolderId = idNum
+                                        folderGridViewPopup.startPointX = itemPos.x + width / 2
+                                        folderGridViewPopup.startPointY = itemPos.y + height / 2
+                                        folderGridViewPopup.open()
+                                        folderGridViewPopup.folderName = model.display.startsWith("internal/category/") ? getCategoryName(model.display.substring(18)) : model.display
+                                    }
+                                    onMenuTriggered: {
+                                        showContextMenu(this, model, { hideMoveToTopMenu: true })
+                                        baseLayer.focus = true
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -818,11 +1157,11 @@ InputEventItem {
                 placeholderTextColor: palette.brightText
                 palette.windowText: ColorSelector.iconPalette
 
-                KeyNavigation.up: searchEdit.text === "" ? listviewPage : searchResultGridViewContainer
+                KeyNavigation.up: searchEdit.text === "" ? (baseLayer.verticalScroll ? (baseLayer.alphabeticalMode ? alphabeticalSectionListView : verticalGridViewContainer) : listviewPage) : searchResultGridViewContainer
                 KeyNavigation.down: KeyNavigation.up
                 Keys.onReturnPressed: {
                     if (searchEdit.text === "") {
-                        listviewPage.focus = true
+                        baseLayer.focusCurrentView()
                     } else {
                         searchResultGridViewContainer.currentItem?.itemClicked()
                     }
@@ -838,6 +1177,11 @@ InputEventItem {
                     }
                 }
             }
+        }
+
+        FullscreenSettingsPopup {
+            id: fullscreenSettingsPopup
+            objectName: "FullscreenSettingsPopup"
         }
 
         FolderGridViewPopup {
@@ -916,7 +1260,7 @@ InputEventItem {
                 case Qt.Key_Right:
                 case Qt.Key_Enter:
                 case Qt.Key_Return:
-                    listviewPage.focus = true
+                    baseLayer.focusCurrentView()
                 }
             }
         }
@@ -936,6 +1280,13 @@ InputEventItem {
                         if (!baseLayer.activeFocus) {
                             console.warn("[LaunchpadFocus] FullscreenFrame: BUG_WARNING - baseLayer failed to acquire activeFocus after forceActiveFocus()!")
                         }
+                        if (baseLayer.verticalScroll) {
+                            verticalGridViewContainer.resetView()
+                            alphabeticalSectionListView.currentIndex = 0
+                            alphabeticalSectionListView.positionViewAtBeginning()
+                        } else {
+                            listviewPage.positionViewAtBeginning()
+                        }
                     })
                     return
                 }
@@ -944,6 +1295,8 @@ InputEventItem {
                 if (listviewPage.currentItem) {
                     listviewPage.currentItem.gridViewIndex = 0
                 }
+                verticalGridViewContainer.resetView()
+                alphabeticalSectionListView.positionViewAtBeginning()
                 // close folder popup
                 if (folderGridViewPopup.visible) folderGridViewPopup.close()
                 // reset(remove) keyboard focus
@@ -953,6 +1306,24 @@ InputEventItem {
                 if (LauncherController.currentFrame === "FullscreenFrame") {
                     listviewPage.changedByNonKeyboard = true
                     listviewPage.setCurrentIndex(0)
+                }
+            }
+            function resetVerticalViews() {
+                Qt.callLater(function() {
+                    verticalGridViewContainer.resetView()
+                    alphabeticalSectionListView.positionViewAtBeginning()
+                })
+            }
+            function onFullscreenVerticalScrollChanged() {
+                if (LauncherController.currentFrame === "FullscreenFrame") {
+                    listviewPage.resetToFirstPage()
+                    resetVerticalViews()
+                }
+            }
+            function onFullscreenSortModeChanged() {
+                if (LauncherController.currentFrame === "FullscreenFrame") {
+                    listviewPage.resetToFirstPage()
+                    resetVerticalViews()
                 }
             }
         }

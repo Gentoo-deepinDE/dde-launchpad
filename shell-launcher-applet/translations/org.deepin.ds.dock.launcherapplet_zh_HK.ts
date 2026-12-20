@@ -125,6 +125,10 @@
         <source>Window Mode</source>
         <translation>窗口模式</translation>
     </message>
+    <message>
+        <source>Launcher settings</source>
+        <translation>啟動器設定</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -310,6 +314,45 @@
     <message>
         <source>Account</source>
         <translation>帳戶</translation>
+    </message>
+</context>
+<context>
+    <name>FullscreenSettingsPopup</name>
+    <message>
+        <source>Launcher settings</source>
+        <translation>啟動器設定</translation>
+    </message>
+    <message>
+        <source>Scroll direction</source>
+        <translation>滾動方向</translation>
+    </message>
+    <message>
+        <source>Horizontal</source>
+        <translation>水平滾動</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation>垂直滾動</translation>
+    </message>
+    <message>
+        <source>App sorting</source>
+        <translation>應用程式排序</translation>
+    </message>
+    <message>
+        <source>Custom arrangement</source>
+        <translation>自訂排列</translation>
+    </message>
+    <message>
+        <source>Alphabetical</source>
+        <translation>按首字母排序</translation>
+    </message>
+    <message>
+        <source>More launcher settings</source>
+        <translation>更多啟動器設定</translation>
+    </message>
+    <message>
+        <source>By category</source>
+        <translation>按分類</translation>
     </message>
 </context>
 </TS>

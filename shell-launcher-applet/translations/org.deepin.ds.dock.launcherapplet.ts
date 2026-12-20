@@ -127,6 +127,10 @@
         <source>Window Mode</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Launcher settings</source>
+        <translation>Launcher settings</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -312,6 +316,45 @@
     <message>
         <source>Account</source>
         <translation>Account</translation>
+    </message>
+</context>
+<context>
+    <name>FullscreenSettingsPopup</name>
+    <message>
+        <source>Launcher settings</source>
+        <translation>Launcher settings</translation>
+    </message>
+    <message>
+        <source>Scroll direction</source>
+        <translation>Scroll direction</translation>
+    </message>
+    <message>
+        <source>Horizontal</source>
+        <translation>Horizontal</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation>Vertical</translation>
+    </message>
+    <message>
+        <source>App sorting</source>
+        <translation>App sorting</translation>
+    </message>
+    <message>
+        <source>Custom arrangement</source>
+        <translation>Custom arrangement</translation>
+    </message>
+    <message>
+        <source>Alphabetical</source>
+        <translation>Alphabetical</translation>
+    </message>
+    <message>
+        <source>More launcher settings</source>
+        <translation>More launcher settings</translation>
+    </message>
+    <message>
+        <source>By category</source>
+        <translation>By category</translation>
     </message>
 </context>
 </TS>

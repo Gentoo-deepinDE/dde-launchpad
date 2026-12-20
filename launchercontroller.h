@@ -11,6 +11,11 @@
 
 class QTimer;
 class Launcher1Adaptor;
+
+namespace Dtk::Core {
+class DConfig;
+}
+
 class LauncherController : public QObject
 {
     Q_OBJECT
@@ -18,6 +23,8 @@ class LauncherController : public QObject
     Q_PROPERTY(bool visible READ visible WRITE setVisible NOTIFY visibleChanged)
     Q_PROPERTY(QString currentFrame READ currentFrame WRITE setCurrentFrame NOTIFY currentFrameChanged)
     Q_PROPERTY(QString currentScreen READ currentScreen WRITE setCurrentScreen NOTIFY currentScreenChanged)
+    Q_PROPERTY(bool fullscreenVerticalScroll READ fullscreenVerticalScroll WRITE setFullscreenVerticalScroll NOTIFY fullscreenVerticalScrollChanged)
+    Q_PROPERTY(int fullscreenSortMode READ fullscreenSortMode WRITE setFullscreenSortMode NOTIFY fullscreenSortModeChanged)
 
     QML_NAMED_ELEMENT(LauncherController)
     QML_SINGLETON
@@ -48,6 +55,10 @@ public:
     void setCurrentFrame(const QString & frame);
     QString currentScreen() const;
     void setCurrentScreen(const QString & screen);
+    bool fullscreenVerticalScroll() const;
+    void setFullscreenVerticalScroll(bool vertical);
+    int fullscreenSortMode() const;
+    void setFullscreenSortMode(int mode);
 
     Q_INVOKABLE void hideWithTimer();
     Q_INVOKABLE void setAvoidHide(bool avoidHide);
@@ -60,11 +71,14 @@ public:
     Q_INVOKABLE QString userAvatarUrl() const;
     Q_INVOKABLE QString userName() const;
     Q_INVOKABLE void openAccountSettings();
+    Q_INVOKABLE void openLauncherSettings();
 
 signals:
     void currentFrameChanged();
     void currentScreenChanged();
     void visibleChanged(bool visible);
+    void fullscreenVerticalScrollChanged();
+    void fullscreenSortModeChanged();
 
 public:
     QCommandLineOption optShow;
@@ -93,5 +107,8 @@ private:
     QString m_currentFrame;
     QString m_currentScreen;
     bool m_pendingHide = false;
-    bool m_avoidHide = true; 
+    bool m_avoidHide = true;
+    bool m_fullscreenVerticalScroll = false;
+    int m_fullscreenSortMode = 0;
+    Dtk::Core::DConfig *m_launchpadConfig = nullptr;
 };

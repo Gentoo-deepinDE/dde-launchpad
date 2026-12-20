@@ -7,6 +7,10 @@
 #include <QtQml/qqml.h>
 #include <QSortFilterProxyModel>
 
+namespace Dtk::Core {
+class DConfig;
+}
+
 class CategorizedSortProxyModel : public QSortFilterProxyModel
 {
     Q_OBJECT
@@ -56,7 +60,8 @@ protected:
     bool lessThan(const QModelIndex &source_left, const QModelIndex &source_right) const override;
 
 private:
-    bool isFreeSort;
+    bool isFreeSort = false;
     QString m_sectionRoleName;
+    Dtk::Core::DConfig *m_config = nullptr;
     explicit CategorizedSortProxyModel(QObject *parent = nullptr);
 };

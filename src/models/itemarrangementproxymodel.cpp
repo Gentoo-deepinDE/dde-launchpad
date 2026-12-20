@@ -102,15 +102,21 @@ QVariant ItemArrangementProxyModel::data(const QModelIndex &index, int role) con
     }
     if (!folder) return app.data(role);
     if (role == AppsModel::DesktopIdRole) return id;
-    if (role == Qt::DisplayRole || role == AppsModel::NameRole) {
+    const auto folderDisplayName = [this, &id]() -> QString {
         if (!m_folderModel) return {};
         const auto roles = m_folderModel->roleNames();
         const int idRole = roles.key("desktopId", -1);
         const int nameRole = roles.key("name", -1);
         if (idRole < 0 || nameRole < 0) return {};
         const auto folderIndex = m_folderModel->match(m_folderModel->index(0, 0), idRole, id, 1, Qt::MatchExactly).value(0);
-        return folderIndex.data(nameRole);
-    }
+        return folderIndex.data(nameRole).toString();
+    };
+    if (role == Qt::DisplayRole || role == AppsModel::NameRole)
+        return folderDisplayName();
+    if (role == AppsModel::TransliteratedRole)
+        return AppsModel::transliteratedName(folderDisplayName());
+    if (role == AppsModel::AllTransliteratedRole)
+        return AppsModel::allTransliteratedName(folderDisplayName());
     if (role == AppsModel::IsAutoStartRole) return false;
     return {};
 }
