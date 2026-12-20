@@ -348,30 +348,39 @@ QString LauncherController::userName() const
         && !findReply.arguments().isEmpty()) {
         const QString userPath = findReply.arguments().constFirst().toString();
         if (!userPath.isEmpty()) {
-            QDBusMessage getFullName = QDBusMessage::createMethodCall(
-                accountsService, userPath,
-                QStringLiteral("org.freedesktop.DBus.Properties"),
-                QStringLiteral("Get"));
-            getFullName << QStringLiteral("org.deepin.dde.Accounts1.User")
-                        << QStringLiteral("FullName");
-            const QDBusMessage nameReply = QDBusConnection::systemBus().call(
-                getFullName, QDBus::Block, 2000);
-            if (nameReply.type() == QDBusMessage::ReplyMessage
-                && !nameReply.arguments().isEmpty()) {
-                const QString fullName
-                    = nameReply.arguments().constFirst()
+            for (const QString &property : { QStringLiteral("FullName"),
+                                             QStringLiteral("UserName") }) {
+                QDBusMessage getProperty = QDBusMessage::createMethodCall(
+                    accountsService, userPath,
+                    QStringLiteral("org.freedesktop.DBus.Properties"),
+                    QStringLiteral("Get"));
+                getProperty << QStringLiteral("org.deepin.dde.Accounts1.User")
+                            << property;
+                const QDBusMessage propertyReply
+                    = QDBusConnection::systemBus().call(getProperty,
+                                                        QDBus::Block, 2000);
+                if (propertyReply.type() != QDBusMessage::ReplyMessage
+                    || propertyReply.arguments().isEmpty()) {
+                    continue;
+                }
+                const QString value
+                    = propertyReply.arguments().constFirst()
                           .value<QDBusVariant>()
                           .variant()
                           .toString()
                           .trimmed();
-                if (!fullName.isEmpty()) {
-                    return fullName;
+                if (!value.isEmpty()) {
+                    return value;
                 }
             }
         }
     }
 
-    return qEnvironmentVariable("USER");
+    const QString envUser = qEnvironmentVariable("USER").trimmed();
+    if (!envUser.isEmpty()) {
+        return envUser;
+    }
+    return qEnvironmentVariable("LOGNAME").trimmed();
 }
 
 void LauncherController::openAccountSettings()

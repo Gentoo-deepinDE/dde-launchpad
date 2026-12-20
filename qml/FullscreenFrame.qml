@@ -323,6 +323,10 @@ InputEventItem {
                         objectName: "FullscreenAccountButton"
                         Accessible.id: "FullscreenFrame_AccountButton"
                         avatarSize: 40
+                        showUserName: true
+                        nameMaxWidth: 220
+                        nameSpacing: 10
+                        namePixelSize: 16
                         anchors.left: fullscreenHeader.left
                         anchors.verticalCenter: fullscreenHeader.verticalCenter
                         ColorSelector.family: Palette.CrystalColor

@@ -53,6 +53,8 @@ Control {
                 id: accountBtn
                 objectName: "WindowedAccountBtn"
                 Accessible.id: "BottomBar_AccountButton"
+                showUserName: true
+                nameMaxWidth: 116
             }
         }
 
